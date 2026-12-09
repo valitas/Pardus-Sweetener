@@ -1095,20 +1095,40 @@ function compensateDoctor(amount, ukey, doctorType, extraConsumable) {
   }
 }
 
+// Returns null unless a positive amount of drugs or stims is on board
+function scrapeOnBoardAmount(useform, title) {
+  let span = document.evaluate(`span[img[@title = '${title}']]`,
+    useform, null, XPathResult.ANY_UNORDERED_NODE_TYPE, null).singleNodeValue;
+  if (span !== null) {
+    let m = span.textContent.match(/\d+/);
+    if (m !== null) {
+      let a = parseInt(m[0]);
+      // this covers NaN from parseInt
+      if (a > 0)
+        return a;
+    }
+  }
+  return null;
+}
+
 function usedDrugs(useform, ukey) {
   let amount = parseInt(useform.elements.amount.value);
-  if (amount > useform.childNodes[3].textContent.substring(1)) return;
-  if (amount > 0) {
-    chrome.storage.sync.get(
-      [
-        ukey + "drugTimerLast",
-        ukey + "drugTimerClear",
-        ukey + "doctor",
-        ukey + "extraDrug",
-      ],
-      usedDrugs2.bind(null, amount, ukey),
-    );
-  }
+  if (!(amount > 0))
+    return;
+
+  let onBoardAmount = scrapeOnBoardAmount(useform, 'Drugs');
+  if (onBoardAmount === null || amount > onBoardAmount)
+    return;
+
+  chrome.storage.sync.get(
+    [
+      ukey + "drugTimerLast",
+      ukey + "drugTimerClear",
+      ukey + "doctor",
+      ukey + "extraDrug",
+    ],
+    usedDrugs2.bind(null, amount, ukey),
+  );
 }
 
 function usedDrugs2(amount, ukey, data) {
@@ -1139,23 +1159,28 @@ function usedDrugs2(amount, ukey, data) {
 
 function usedStims(useform, ukey) {
   let amount = parseInt(useform.elements.amount.value);
-  if (amount > useform.childNodes[3].textContent.substring(1)) return;
-  if (amount > 0) {
-    //29 is the resid of green stims.
-    // *2 is a bad way to do this because doctor and refined stims
-    // too bad!
-    if (useform.elements.resid.value == 29) amount *= 2;
+  if (!(amount > 0))
+    return;
 
-    chrome.storage.sync.get(
-      [
-        ukey + "stimTimerLast",
-        ukey + "stimTimerClear",
-        ukey + "doctor",
-        ukey + "extraStim",
-      ],
-      usedStims2.bind(null, amount, ukey),
-    );
-  }
+  let onBoardAmount = scrapeOnBoardAmount(useform, 'Stim Chip');
+  if (onBoardAmount === null || amount > onBoardAmount)
+    return;
+
+  //29 is the resid of green stims.
+  // *2 is a bad way to do this because doctor and refined stims
+  // too bad!
+  if (useform.elements.resid.value == 29)
+    amount *= 2;
+
+  chrome.storage.sync.get(
+    [
+      ukey + "stimTimerLast",
+      ukey + "stimTimerClear",
+      ukey + "doctor",
+      ukey + "extraStim",
+    ],
+    usedStims2.bind(null, amount, ukey),
+  );
 }
 
 function usedStims2(amount, ukey, data) {
