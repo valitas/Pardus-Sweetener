@@ -192,6 +192,8 @@ var chrome, PSClock;
 
       // Clocks are named AP, P, S, etc. Keys are clockAP, clockP, clockS, etc.
       clock.setEnabled(key.substr(5), value);
+      // The refined-stim effect shares the stim clock switch.
+      if (key === "clockStim") clock.setEnabled("StimEffect", value);
     }
   }
 
