@@ -366,13 +366,43 @@ var PSClock = (function() {
 				}
 			}
 		},
+		// Refined stim bonus. Separate from the stim level above: it runs
+		// for 15 minutes per chip from the moment of use, and can outlast
+		// the level that blocks drugs.
+		StimEffect: {
+			label: 'Effect',
+			title: 'Time until the refined stim effect ends',
+
+			update: function( now ) {
+				const ukey = Universe.getServer( document )
+				    .substr( 0, 1 );
+				chrome.storage.sync.get(
+					[ ukey + 'stimEffectClear' ],
+					getEffectClearTime.bind( this, now, ukey )
+				);
+
+				function getEffectClearTime( now, ukey, data ) {
+					const t = Math.floor(
+						data[ ukey + 'stimEffectClear' ]
+							/ 1000 );
+					if ( t > now ) {
+						this.textNode.data =
+							this.formatTime(
+								t - now );
+					} else {
+						this.textNode.data =
+							this.formatTime( 0 );
+					}
+				}
+			}
+		},
 	};
 
 	// Names of all available timers. Bit redundant, as we already
 	// have these names, as keys in timerMixins. But this defines the
 	// order in which we render them.
 	var TIMERS =
-	    [ 'AP', 'B', 'P', 'S', 'L', 'E', 'N', 'Z', 'D','Stim', 'UTC', 'R'];
+	    [ 'AP', 'B', 'P', 'S', 'L', 'E', 'N', 'Z', 'D','Stim', 'StimEffect', 'UTC', 'R'];
 
 	// Creates an instance of the clock object.
 	function PSClock( doc ) {

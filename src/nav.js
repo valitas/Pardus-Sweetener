@@ -80,10 +80,6 @@ var config,
 // routeplanning.
 var navtable, navidx, highlightedTiles, navTilesXEval, highlightedRPTiles;
 
-//milliseconds
-const oneHour = 3600000;
-const halfHour = 1800000;
-
 function start() {
   var cs = new ConfigurationSet();
 
@@ -844,7 +840,7 @@ function addStimTimer() {
   let ukey = Universe.getServer(document).substr(0, 1);
   usebtn.addEventListener("click", usedStims.bind(null, useform, ukey));
   chrome.storage.sync.get(
-    [ukey + "stimTimerLast", ukey + "stimTimerClear"],
+    Drugs.stimReadKeys(ukey),
     displayStimTimer.bind(null, ukey, usebtn),
   );
 }
@@ -860,8 +856,8 @@ function displayDrugTimer(ukey, usebtn, data) {
   timerDiv.appendChild(document.createElement("br"));
 
   var now = Math.floor(Date.now() / 1000);
-  var stimTime = chrome.storage.sync.get(
-    [ukey + "stimTimerClear"],
+  chrome.storage.sync.get(
+    [ukey + "stimTimerClear", ukey + "stimEffectClear"],
     getStimClearTime.bind(this, now, ukey),
   );
   function getStimClearTime(now, ukey, data) {
@@ -879,6 +875,7 @@ function displayDrugTimer(ukey, usebtn, data) {
 
       timerDiv.appendChild(document.createElement("br"));
     }
+    appendEffectRemaining(timerDiv, data[ukey + "stimEffectClear"]);
   }
 
   //set up usage prediction
@@ -1075,24 +1072,21 @@ function displayStimTimer(ukey, usebtn, data) {
       timerDiv.appendChild(document.createTextNode("You are unstimmed."));
     }
   }
+  appendEffectRemaining(timerDiv, data[ukey + "stimEffectClear"]);
 }
 
-//returns the amount of drugs effectively taken, reduces drug intake in ratio, which is the conservative method.
-function compensateDoctor(amount, ukey, doctorType, extraConsumable) {
-  var doctorFactor = 0;
-  if (doctorType == "Primary") {
-    doctorFactor = 2;
-  } else if (doctorType == "Secondary") {
-    doctorFactor = 4;
-  }
+function appendEffectRemaining(timerDiv, effectClear) {
+  if (!(effectClear > Date.now())) return;
 
-  if (doctorFactor > 1) {
-    var leftOverConsumables = (amount + extraConsumable) % doctorFactor; // the leftover amount of consumables to be stored for next time.
-    amount -= Math.floor((amount + extraConsumable) * (1 / doctorFactor)); // negate this amount of consumables, the amount that is the "effective" amount taken and the reduction factor
-    return [amount, leftOverConsumables];
-  } else {
-    return [amount, extraConsumable];
-  }
+  const diff = getTimeDiff(effectClear, Date.now());
+  timerDiv.appendChild(document.createElement("br"));
+  timerDiv.appendChild(document.createTextNode("Effect ends in:"));
+  timerDiv.appendChild(document.createElement("br"));
+  timerDiv.appendChild(
+    document.createTextNode(
+      diff["hr"] + "h" + diff["min"] + "m" + diff["sec"] + "s",
+    ),
+  );
 }
 
 // Returns null unless a positive amount of drugs or stims is on board
@@ -1120,94 +1114,27 @@ function usedDrugs(useform, ukey) {
   if (onBoardAmount === null || amount > onBoardAmount)
     return;
 
-  chrome.storage.sync.get(
-    [
-      ukey + "drugTimerLast",
-      ukey + "drugTimerClear",
-      ukey + "doctor",
-      ukey + "extraDrug",
-    ],
-    usedDrugs2.bind(null, amount, ukey),
-  );
-}
-
-function usedDrugs2(amount, ukey, data) {
-  if (data[ukey + "drugTimerClear"] == null) {
-    data[ukey + "drugTimerClear"] = 0;
-    data[ukey + "extraDrug"] = 0;
-  }
-  var doctorCompensation = compensateDoctor(
-    amount,
-    ukey,
-    data[ukey + "doctor"],
-    data[ukey + "extraDrug"],
-  );
-  amount = doctorCompensation[0];
-  data[ukey + "extraDrug"] = doctorCompensation[1];
-  var now = Date.now();
-  if (data[ukey + "drugTimerClear"] > now)
-    data[ukey + "drugTimerClear"] += amount * oneHour;
-  else {
-    var minute = ukey == "a" ? 59 : 29;
-    var lastTick = new Date().setUTCHours(0, minute, 3, 0);
-    lastTick += oneHour * Math.floor((now - lastTick) / oneHour);
-    data[ukey + "drugTimerClear"] = amount * oneHour + lastTick;
-  }
-  data[ukey + "drugTimerLast"] = now;
-  chrome.storage.sync.set(data);
+  chrome.storage.sync.get(Drugs.drugReadKeys(ukey), function (data) {
+    Drugs.recordDrugs(data, ukey, amount, Date.now());
+    chrome.storage.sync.set(data);
+  });
 }
 
 function usedStims(useform, ukey) {
   let amount = parseInt(useform.elements.amount.value);
-  if (!(amount > 0))
-    return;
+  if (!(amount > 0)) return;
 
-  let onBoardAmount = scrapeOnBoardAmount(useform, 'Stim Chip');
-  if (onBoardAmount === null || amount > onBoardAmount)
-    return;
+  let resid = useform.elements.resid.value;
+  let title = Drugs.stimTitle(resid);
+  if (!title) return;
 
-  //29 is the resid of green stims.
-  // *2 is a bad way to do this because doctor and refined stims
-  // too bad!
-  if (useform.elements.resid.value == 29)
-    amount *= 2;
+  let onBoardAmount = scrapeOnBoardAmount(useform, title);
+  if (onBoardAmount === null || amount > onBoardAmount) return;
 
-  chrome.storage.sync.get(
-    [
-      ukey + "stimTimerLast",
-      ukey + "stimTimerClear",
-      ukey + "doctor",
-      ukey + "extraStim",
-    ],
-    usedStims2.bind(null, amount, ukey),
-  );
-}
-
-function usedStims2(amount, ukey, data) {
-  if (data[ukey + "stimTimerClear"] == null) {
-    data[ukey + "stimTimerClear"] = 0;
-    data[ukey + "extraStim"] = 0;
-  }
-  var doctorCompensation = compensateDoctor(
-    amount,
-    ukey,
-    data[ukey + "doctor"],
-    data[ukey + "extraStim"],
-  );
-  amount = doctorCompensation[0];
-  data[ukey + "extraStim"] = doctorCompensation[1];
-
-  var now = Date.now();
-  if (data[ukey + "stimTimerClear"] > now)
-    data[ukey + "stimTimerClear"] += amount * halfHour;
-  else {
-    var minute = ukey == "a" ? 59 : 29;
-    var lastTick = new Date().setUTCHours(0, minute, 3, 0);
-    lastTick += halfHour * Math.floor((now - lastTick) / halfHour);
-    data[ukey + "stimTimerClear"] = amount * halfHour + lastTick;
-  }
-  data[ukey + "stimTimerLast"] = now;
-  chrome.storage.sync.set(data);
+  chrome.storage.sync.get(Drugs.stimReadKeys(ukey), function (data) {
+    Drugs.recordStims(data, ukey, resid, amount, Date.now());
+    chrome.storage.sync.set(data);
+  });
 }
 
 function getTimeDiff(time1, time2) {
