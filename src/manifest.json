@@ -126,7 +126,7 @@
     "offscreen"
   ],
   "host_permissions": ["*://*.pardus.at/*"],
-  "version": "11",
+  "version": "12",
   "web_accessible_resources": [
     {
       "resources": [
