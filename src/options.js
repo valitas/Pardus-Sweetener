@@ -355,11 +355,11 @@ function onControlInput(event) {
 
 //resets the drug and stim timers to 0 for the universe.
 function onResetDrugAndStimClick(inputElement) {
-  // XXX what is target.alt?
-  const u = inputElement.target.alt;
+  const u = inputElement.target.dataset.u;
   const data = new Object();
   data[u + "stimTimerLast"] = 0;
   data[u + "stimTimerClear"] = 0;
+  data[u + "stimEffectClear"] = 0;
   data[u + "drugTimerLast"] = 0;
   data[u + "drugTimerClear"] = 0;
   data[u + "extraStim"] = 0;

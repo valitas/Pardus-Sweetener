@@ -24,6 +24,7 @@
         "map.js",
         "universe.js",
         "missions.js",
+        "drugs.js",
         "nav.js"
       ],
       "css": ["nav.css"],
@@ -36,6 +37,7 @@
         "universe.js",
         "shiplinks.js",
         "missions.js",
+        "drugs.js",
         "combat.js"
       ],
       "matches": [
